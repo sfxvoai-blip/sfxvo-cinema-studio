@@ -18,6 +18,9 @@ const upload = multer({
 });
 
 app.use(express.static(__dirname));
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'SFXVO-Cinema-7.1.4-Studio-v6.html'));
+});
 
 app.get('/health', (req, res) => {
   res.status(200).json({ ok: true, service: 'sfxvo-cinema-render' });

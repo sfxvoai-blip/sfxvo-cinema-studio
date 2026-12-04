@@ -1968,6 +1968,101 @@
   syncUI();
   renderLoop();
 })();
+ (() => {
+  const input = document.querySelector("#agentBotInput") || document.querySelector('input[placeholder*="AGENT BOT"]');
+  const apply = document.querySelector("#agentApplyBtn") || Array.from(document.querySelectorAll("button")).find((el) => el.textContent.trim().toUpperCase() === "APPLY");
+  if (!input || !apply) return;
+
+  const box = document.createElement("div");
+  box.style.cssText = "display:flex;gap:8px;margin-top:8px;";
+
+  const mic = document.createElement("button");
+  mic.type = "button";
+  mic.textContent = "MIC";
+  mic.style.cssText = "padding:8px 12px;border-radius:6px;border:1px solid #2dd4bf;background:#0f172a;color:#e2e8f0;font-weight:600;";
+
+  const undo = document.createElement("button");
+  undo.type = "button";
+  undo.textContent = "UNDO";
+  undo.style.cssText = "padding:8px 12px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:600;";
+
+  box.appendChild(mic);
+  box.appendChild(undo);
+  apply.parentElement?.appendChild(box);
+
+  const stack = [];
+  let voiceUsed = false;
+
+  function say(msg) {
+    if (!voiceUsed || !("speechSynthesis" in window) || !msg) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(msg);
+    const v = window.speechSynthesis.getVoices().find((item) => item.lang && item.lang.toLowerCase().startsWith("ta"));
+    u.lang = v ? v.lang : "ta-IN";
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+  }
+
+  function saveSnap() {
+    const vals = Array.from(document.querySelectorAll('input[type="range"]')).map((r) => r.value);
+    stack.push(vals);
+    if (stack.length > 25) stack.shift();
+  }
+
+  function runUndo() {
+    const last = stack.pop();
+    if (!last) {
+      say("பின்னாடி போறதுக்கு பழைய ஸ்டெப் இல்ல நண்பா.");
+      return;
+    }
+    const ranges = document.querySelectorAll('input[type="range"]');
+    last.forEach((v, idx) => {
+      if (ranges[idx] && ranges[idx].value !== v) {
+        ranges[idx].value = v;
+        ranges[idx].dispatchEvent(new Event("input", { bubbles: true }));
+        ranges[idx].dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    say("ஒரு ஸ்டெப் பின்னாடி போயாச்சு நண்பா.");
+  }
+
+  undo.addEventListener("click", runUndo);
+
+  apply.addEventListener("click", (ev) => {
+    const text = input.value.trim().toLowerCase();
+    if (!text) return;
+    if (text === "undo" || text.includes("பின்னாடி போ")) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      input.value = "";
+      runUndo();
+      return;
+    }
+    saveSnap();
+  }, true);
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRec) {
+    const rec = new SpeechRec();
+    rec.lang = "ta-IN";
+    rec.interimResults = false;
+    let active = false;
+    rec.onstart = () => { active = true; mic.textContent = "LISTENING..."; };
+    rec.onresult = (e) => {
+      const spoken = e.results[0][0].transcript.trim();
+      if (!spoken) return;
+      voiceUsed = true;
+      input.value = spoken;
+      apply.click();
+      say(`${spoken} செட் பண்ணியாச்சு நண்பா.`);
+    };
+    rec.onerror = rec.onend = () => { active = false; mic.textContent = "MIC"; };
+    mic.addEventListener("click", () => (active ? rec.stop() : rec.start()));
+  }
+
+  input.addEventListener("keydown", () => { voiceUsed = false; });
+})();
+  
 </script>
 </body>
 </html>

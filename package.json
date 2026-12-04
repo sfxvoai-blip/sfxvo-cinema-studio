@@ -1,0 +1,16 @@
+{
+  "name": "sfxvo-cinema-studio",
+  "version": "1.0.0",
+  "description": "SFXVO Cinema 7.1.4 Studio server with FFmpeg MP4 rendering",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

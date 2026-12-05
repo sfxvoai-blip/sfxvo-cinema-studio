@@ -1968,7 +1968,7 @@
   syncUI();
   renderLoop();
 })();
- (() => {
+(() => {
   const input = document.querySelector("#agentBotInput") || document.querySelector('input[placeholder*="AGENT BOT"]');
   const apply = document.querySelector("#agentApplyBtn") || Array.from(document.querySelectorAll("button")).find((el) => el.textContent.trim().toUpperCase() === "APPLY");
   if (!input || !apply) return;
@@ -1986,26 +1986,51 @@
   undo.textContent = "UNDO";
   undo.style.cssText = "padding:8px 12px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:600;";
 
+  const note = document.createElement("div");
+  note.style.cssText = "margin-top:6px;font-size:12px;color:#94a3b8;min-height:16px;";
+
   box.appendChild(mic);
   box.appendChild(undo);
   apply.parentElement?.appendChild(box);
+  apply.parentElement?.appendChild(note);
 
   const stack = [];
   let voiceUsed = false;
 
+  function showNote(msg) {
+    note.textContent = msg || "";
+  }
+
   function say(msg) {
+    showNote(msg);
     if (!voiceUsed || !("speechSynthesis" in window) || !msg) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(msg);
-    const v = window.speechSynthesis.getVoices().find((item) => item.lang && item.lang.toLowerCase().startsWith("ta"));
-    u.lang = v ? v.lang : "ta-IN";
-    if (v) u.voice = v;
-    window.speechSynthesis.speak(u);
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(msg);
+      const v = window.speechSynthesis.getVoices().find((item) => item.lang && item.lang.toLowerCase().startsWith("ta"));
+      u.lang = v ? v.lang : "ta-IN";
+      if (v) u.voice = v;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  function getLayerSnapshot() {
+    const matches = [];
+    document.querySelectorAll("button, span, div").forEach((el) => {
+      if (el.children.length === 0) {
+        const t = el.textContent.trim();
+        if (/LAYERS\s*\(\d+\)/i.test(t) || /\(\d+\)/.test(t)) {
+          matches.push({ el, text: t });
+        }
+      }
+    });
+    return matches.slice(0, 5);
   }
 
   function saveSnap() {
     const vals = Array.from(document.querySelectorAll('input[type="range"]')).map((r) => r.value);
-    stack.push(vals);
+    const layerTexts = getLayerSnapshot().map((m) => m.text);
+    stack.push({ vals, layerTexts });
     if (stack.length > 25) stack.shift();
   }
 
@@ -2016,11 +2041,17 @@
       return;
     }
     const ranges = document.querySelectorAll('input[type="range"]');
-    last.forEach((v, idx) => {
+    (last.vals || []).forEach((v, idx) => {
       if (ranges[idx] && ranges[idx].value !== v) {
         ranges[idx].value = v;
         ranges[idx].dispatchEvent(new Event("input", { bubbles: true }));
         ranges[idx].dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    const currentLayers = getLayerSnapshot();
+    (last.layerTexts || []).forEach((oldText, idx) => {
+      if (currentLayers[idx] && currentLayers[idx].text !== oldText) {
+        currentLayers[idx].el.textContent = oldText;
       }
     });
     say("ஒரு ஸ்டெப் பின்னாடி போயாச்சு நண்பா.");
@@ -2047,7 +2078,7 @@
     rec.lang = "ta-IN";
     rec.interimResults = false;
     let active = false;
-    rec.onstart = () => { active = true; mic.textContent = "LISTENING..."; };
+    rec.onstart = () => { active = true; mic.textContent = "LISTENING..."; showNote("கேக்குது நண்பா, பேசுங்க..."); };
     rec.onresult = (e) => {
       const spoken = e.results[0][0].transcript.trim();
       if (!spoken) return;
@@ -2062,6 +2093,7 @@
 
   input.addEventListener("keydown", () => { voiceUsed = false; });
 })();
+  
   
 </script>
 </body>

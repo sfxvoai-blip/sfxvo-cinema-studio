@@ -2155,6 +2155,76 @@
   }
   setTimeout(attachUndoLongPress, 800);
 })();
-                              </script>
+                              <script>
+(() => {
+  if (typeof window.saveSnap !== 'function' || typeof window.runUndo !== 'function') return;
+
+  window.redoStack = window.redoStack || [];
+  const origSaveSnap = window.saveSnap;
+  const origRunUndo = window.runUndo;
+
+  let lastSnapKey = '';
+  const safeSaveSnap = () => {
+    origSaveSnap();
+    if (Array.isArray(window.stack) && window.stack.length) {
+      const top = window.stack[window.stack.length - 1];
+      const key = JSON.stringify(top);
+      if (key === lastSnapKey && window.stack.length > 1) {
+        window.stack.pop();
+      } else {
+        lastSnapKey = key;
+      }
+    }
+  };
+  window.saveSnap = safeSaveSnap;
+
+  window.runUndo = () => {
+    if (!Array.isArray(window.stack) || window.stack.length === 0) {
+      return origRunUndo();
+    }
+    const ranges = Array.from(document.querySelectorAll('input[type="range"]'));
+    const curVals = ranges.map(r => r.value);
+    const curLayers = typeof window.getLayerSnapshot === 'function'
+      ? window.getLayerSnapshot().map(m => m.text)
+      : [];
+    window.redoStack.push({ vals: curVals, layerTexts: curLayers });
+    return origRunUndo();
+  };
+
+  window.runRedo = () => {
+    const next = window.redoStack.pop();
+    if (!next) {
+      if (typeof window.say === 'function') {
+        window.say('முன்னாடி போறதுக்கு ஸ்டெப் இல்ல நண்பா.');
+      }
+      return;
+    }
+    const ranges = document.querySelectorAll('input[type="range"]');
+    (next.vals || []).forEach((v, idx) => {
+      if (ranges[idx] && ranges[idx].value !== v) {
+        ranges[idx].value = v;
+        ranges[idx].dispatchEvent(new Event('input', { bubbles: true }));
+        ranges[idx].dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  };
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#undoRedoWrap')) return;
+    safeSaveSnap();
+  }, true);
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim().toUpperCase();
+    if (txt === 'UNDO' || txt === 'REDO') return;
+    setTimeout(safeSaveSnap, 60);
+  }, true);
+
+  setTimeout(safeSaveSnap, 300);
+})();
+</script>
+</script>
 </body>
 </html>

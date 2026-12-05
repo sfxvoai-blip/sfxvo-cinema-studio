@@ -2096,5 +2096,65 @@
   
   
 </script>
+<script>
+(() => {
+  const attachUndoLongPress = () => {
+    const btns = Array.from(document.querySelectorAll('button'));
+    const undoBtn = btns.find(b => (b.textContent || '').trim().toUpperCase() === 'UNDO');
+    if (!undoBtn || undoBtn.dataset.redoBound) return;
+    undoBtn.dataset.redoBound = '1';
+
+    let pressTimer = null;
+    let longPressed = false;
+
+    const triggerRedo = () => {
+      const redoBtn = Array.from(document.querySelectorAll('button')).find(
+        b => (b.textContent || '').trim().toUpperCase() === 'REDO'
+      );
+      if (redoBtn && typeof redoBtn.click === 'function') {
+        redoBtn.click();
+        return;
+      }
+      if (typeof window.redoState === 'function') window.redoState();
+      else if (typeof window.redo === 'function') window.redo();
+    };
+
+    const startPress = () => {
+      longPressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        triggerRedo();
+      }, 550);
+    };
+
+    const cancelPress = (e) => {
+      clearTimeout(pressTimer);
+      if (longPressed) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+
+    undoBtn.addEventListener('pointerdown', startPress, true);
+    undoBtn.addEventListener('pointerup', cancelPress, true);
+    undoBtn.addEventListener('pointercancel', cancelPress, true);
+    undoBtn.addEventListener('click', (e) => {
+      if (longPressed) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        longPressed = false;
+      }
+    }, true);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attachUndoLongPress);
+  } else {
+    attachUndoLongPress();
+  }
+  setTimeout(attachUndoLongPress, 800);
+})();
+                              </script>
 </body>
 </html>
